@@ -1,150 +1,41 @@
-# Family Dashboard
+# Semana da Família
 
-Dashboard familiar auto-hospedado para organização doméstica diária, construído com **React + Vite + Supabase**, sem dependência de SaaS ou mensalidades.
+Painel da semana da família, com URL própria, para Wellington, Dyanna e o iPad da casa. A ideia, as decisões e o uso estão em [docs/IDEIA-FUNCIONAMENTO-E-USO.md](docs/IDEIA-FUNCIONAMENTO-E-USO.md). O contrato com os Muses está em [docs/PONTE-MUSE.md](docs/PONTE-MUSE.md).
 
-O projeto foi pensado para uso real no dia a dia de uma família, com um **painel público estilo kiosk** e uma **área administrativa protegida**.
+## Como funciona
 
-- `/painel` → visualização pública (kiosk / dashboard familiar)
-- `/editar` → área administrativa (login por e-mail + senha)
+- **Frontend estático** em `public/` (PWA instalável, Lexend, sem serifadas). Telas: Hoje, Meninos, Ajustes e a tela da casa para o iPad deitado.
+- **Lógica compartilhada** em `public/js/logic.js`: a mesma conta de datas (fuso de São Paulo), fila, sequência, pontos e metas roda na tela e no servidor.
+- **API** em `api/state.js` (painel) e `api/bridge.js` (Muses).
+- **Estado** num JSON no Vercel Blob privado (`painel/state.json`), com escrita condicional: se duas gravações se cruzam, a segunda relê e aplica de novo, nada se perde. Localmente, usa `data/state.json` com a mesma regra.
 
----
+## Quem pode o quê
 
-## Funcionalidades
+Sem login, por decisão da família.
 
-- **Painel diário e semanal** (7 colunas, Dom–Sáb) com contagem de eventos.
-- **Rotinas das crianças** com check diário e feedback visual (confetti ao concluir).
-- **Agenda recorrente** (por dia da semana) e **eventos pontuais**.
-- **Foco / versículo da semana** sempre visível.
-- **Lista de reposição** com urgência (`now` / `soon`).
-- **Modo visitas** (oculta dados privados e nomes sensíveis).
-- **Admin mobile-first** em `/editar` com CRUD completo após login.
+| | Sem PIN (qualquer um com a URL) | Com PIN (`PAINEL_PIN`) | Muse (segredo próprio) |
+|---|---|---|---|
+| Ver a semana e a fila | sim, sem a preparação dos compromissos | sim, completo | sim |
+| Marcar a fila dos meninos (hoje ou ontem) | sim | sim | sim |
+| Criar, corrigir e remover compromissos | não | sim | sim |
+| Rotina e metas | não | sim | sim |
+| Sincronizar com o Google | não | não | sim |
 
----
+O PIN é digitado uma vez por aparelho, em Ajustes. No iPad da casa, deixe bloqueado.
 
-## Stack
+## Variáveis de ambiente (Vercel)
 
-- **Frontend:** React, Vite, TypeScript, Tailwind CSS, shadcn/ui  
-- **Backend:** Supabase (Postgres)
-- **Auth:** Supabase Auth (e-mail + senha) + Row Level Security (RLS)
-- **Infra:** Vercel (build/deploy) + Supabase (dados e autenticação)
+| Variável | Para quê |
+|---|---|
+| `BLOB_READ_WRITE_TOKEN` | Criada pela Vercel ao ligar o Blob ao projeto. |
+| `PAINEL_PIN` | PIN dos adultos. Use 8 caracteres ou mais. Sem ele, as ações de adulto ficam bloqueadas em produção. |
+| `BRIDGE_SECRET_WELLINGTON` | Segredo do Muse do Wellington. |
+| `BRIDGE_SECRET_DYANNA` | Segredo do Muse da Dyanna. |
 
----
-
-## Estrutura do projeto
-
-```
-src/
-├─ pages/
-│  ├─ EditPage.tsx        # /editar (admin)
-│  └─ App.tsx             # /painel + rotas
-├─ hooks/
-│  └─ useKioskData.ts     # Carregamento de dados (Supabase ou mock em DEV)
-├─ components/            # Componentes UI
-├─ supabase.ts            # Client Supabase (env-based)
-└─ ...
-```
-
-Arquivos relevantes:
-- `supabase_schema_notes.sql` — SQL com tabelas, constraints, RLS e policies sugeridas.
-- `kb/PROJECT.md` e `kb/WORKFLOW.md` — documentação viva do projeto.
-- `docs/archive/` — documentos históricos arquivados.
-
----
-
-## Configuração local
-
-### Pré-requisitos
-- Node.js 20+
-- npm
-
-### Instalação
+## Desenvolvimento
 
 ```bash
-git clone <repo>
-cd family-dashboard
 npm install
+npm test          # testes de lógica, regras, API e concorrência
+npm run dev       # http://localhost:4173 (sem PAINEL_PIN, tudo liberado localmente)
 ```
-
-### Variáveis de ambiente
-
-Crie um arquivo `.env.local`:
-
-```env
-VITE_SUPABASE_URL=https://<seu-projeto>.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon-key>
-```
-
-### Rodar em desenvolvimento
-
-```bash
-npm run dev
-```
-
-> Em **DEV**, se as envs não existirem, o app usa **mock** automaticamente.
-
----
-
-## Configuração do Supabase
-
-1. Criar um projeto no Supabase.
-2. Criar as tabelas e colunas conforme `supabase_schema_notes.sql`:
-
-   * `people`
-   * `recurring_items`
-   * `one_off_items`
-   * `kid_routine_templates`
-   * `kid_routine_checks`
-   * `replenish_items`
-   * `weekly_focus`
-   * `homeschool_notes`
-   * `settings`
-3. Ativar **RLS** em todas as tabelas.
-4. Aplicar as **policies**:
-
-   * `/painel` (anon): `select` apenas com `is_private = false`
-   * `/editar` (authenticated): permissões completas (CRUD)
-5. Criar usuários administradores manualmente no Supabase Auth.
-6. Configurar **Redirect URLs** para login/reset:
-
-   * `https://<seu-deploy>/editar`
-   * `http://localhost:5173/editar`
-
----
-
-## Deploy
-
-1. Conectar o repositório ao **Vercel**.
-2. Definir as Environment Variables (build-time):
-
-   * `VITE_SUPABASE_URL`
-   * `VITE_SUPABASE_ANON_KEY`
-     (em **Production** e **Preview**).
-3. Executar **Redeploy** após qualquer alteração de env.
-
----
-
-## Segurança
-
-* **Row Level Security (RLS)** habilitado no banco.
-* Campo `is_private` filtra dados sensíveis no painel público.
-* **Modo visitas** mascara informações adicionais.
-* `/editar` só renderiza o CRUD com sessão válida.
-* Sessão do admin é separada do contexto público do kiosk.
-
----
-
-## Notas e decisões de design
-
-* Mock **apenas em DEV** se o Supabase não estiver configurado.
-* Em **PROD**, sem Supabase configurado → erro explícito (“Supabase não configurado”).
-* `settings` tratado como **singleton** (`id = 1`).
-* `day_of_week` usa **1–7 (Dom–Sáb)**.
-* O painel público usa timezone da família (`VITE_FAMILY_TIMEZONE`, fallback `America/Sao_Paulo`).
-* Fontes são self-hosted no bundle; não dependem de Google Fonts em runtime.
-* Logs de debug opcionais via `VITE_DEBUG_SUPABASE=true`.
-
----
-
-## Licença
-
-MIT
