@@ -201,6 +201,17 @@ details.past-days summary { cursor: pointer; color: var(--muted); font-weight: 6
   border: 1px solid var(--line-strong); background: var(--bg);
 }
 .field textarea { resize: vertical; }
+.field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: .6; font-style: italic; }
+/* iPhone: data e hora nativas ignoram a largura e vazam a coluna */
+.field input[type="date"], .field input[type="time"] {
+  -webkit-appearance: none; appearance: none; display: block; text-align: left;
+}
+.field input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.field input:disabled { opacity: .45; }
+.field-row.goal-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
+.field-row.when { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -4px 0 10px; font-size: 15px; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--ink); flex: 0 0 auto; }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .days-pick, .icon-pick { display: flex; gap: 6px; flex-wrap: wrap; }
 .days-pick label, .icon-pick label { position: relative; cursor: pointer; }
@@ -316,4 +327,9 @@ body.is-casa #toast { bottom: 24px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Celular estreito (iPhone SE): campos lado a lado cortam o texto */
+@media (max-width: 380px) {
+  .field-row, .field-row.when, .field-row.goal-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

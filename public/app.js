@@ -341,9 +341,9 @@ function viewAjustes() {
       ${g ? `<p class="hint">${g.points} de ${g.target} pontos para: <strong>${esc(g.reward)}</strong>${g.reached ? ' (alcançada)' : ''}</p>` : ''}
       ${g?.reached ? `<button class="btn primary small" type="button" data-act="deliver-goal" data-boy="${b}">Entregue! Começar outra</button>` : ''}
       ${adult ? `
-        <div class="field-row">
+        <div class="field-row goal-row">
           <div class="field"><label for="goal-target-${b}">Pontos</label><input id="goal-target-${b}" name="target" type="number" min="10" step="10" value="${g?.target ?? 200}" required></div>
-          <div class="field"><label for="goal-reward-${b}">Vale</label><input id="goal-reward-${b}" name="reward" maxlength="80" placeholder="Escolher o passeio de sábado" value="${esc(g?.reward ?? '')}" required></div>
+          <div class="field"><label for="goal-reward-${b}">Vale</label><input id="goal-reward-${b}" name="reward" maxlength="80" placeholder="Passeio de sábado" value="${esc(g?.reward ?? '')}" required></div>
         </div>
         <div class="row-actions">
           <button class="btn small" type="submit">${g ? 'Mudar meta' : 'Definir meta'}</button>
@@ -450,14 +450,16 @@ function eventSheet(e) {
   e ??= { title: '', start: today(), person: 'familia', eventType: 'compromisso', owner: null, prep: [] };
   const date = eventStartDate(e);
   const time = String(e.start).includes('T') ? String(e.start).slice(11, 16) : '';
+  const allDay = !isNew && !time;
   openSheet(`<form method="dialog" class="sheet-form">
     <h2>${isNew ? 'Novo compromisso' : 'Compromisso'}</h2>
     <div class="field"><label for="ev-title">O que é</label>
       <input id="ev-title" name="title" required maxlength="140" value="${esc(e.title)}" placeholder="Pediatra do Judah, exame, reunião da escola…"></div>
-    <div class="field-row">
+    <div class="field-row when">
       <div class="field"><label for="ev-date">Dia</label><input id="ev-date" name="date" type="date" required value="${date}"></div>
-      <div class="field"><label for="ev-time">Hora (opcional)</label><input id="ev-time" name="time" type="time" value="${time}"></div>
+      <div class="field"><label for="ev-time">Hora</label><input id="ev-time" name="time" type="time" value="${time}" ${allDay ? 'disabled' : ''}></div>
     </div>
+    <label class="check"><input type="checkbox" name="allDay" id="ev-allday" ${allDay ? 'checked' : ''}> O dia todo, sem hora</label>
     <div class="field-row">
       <div class="field"><label for="ev-person">De quem é</label>
         <select id="ev-person" name="person">${options(Object.entries(PEOPLE).map(([k, p]) => [k, p.name]), e.person)}</select></div>
@@ -467,7 +469,7 @@ function eventSheet(e) {
     <div class="field"><label for="ev-owner">Quem leva ou resolve</label>
       <select id="ev-owner" name="owner">${options([['', 'Ainda não definido'], ...ADULTS.map((a) => [a, PEOPLE[a].name])], e.owner ?? '')}</select></div>
     <div class="field"><label for="ev-prep">Antes de ir (um por linha)</label>
-      <textarea id="ev-prep" name="prep" rows="3" placeholder="Jejum desde as 22h&#10;Levar pedido médico&#10;Carteirinha do plano">${esc((e.prep ?? []).map((p) => p.text).join('\n'))}</textarea></div>
+      <textarea id="ev-prep" name="prep" rows="3" placeholder="Exemplo:&#10;Jejum desde as 22h&#10;Levar pedido médico">${esc((e.prep ?? []).map((p) => p.text).join('\n'))}</textarea></div>
     <p class="hint">${isNew ? 'Fica no painel como “aguardando sincronizar” até o Muse levar para o Google Calendar.' : e.source === 'google' ? 'Veio do Google. A mudança fica aqui na hora e o Muse leva para o Google depois.' : 'Ainda aguardando o Muse levar para o Google.'}</p>
     <div class="sheet-actions">
       <button class="btn primary" value="save">Salvar</button>
@@ -483,7 +485,7 @@ function eventSheet(e) {
     const known = new Map((e.prep ?? []).map((p) => [p.text.toLowerCase(), p]));
     const prep = String(fd.get('prep') ?? '').split('\n').map((s) => s.trim()).filter(Boolean)
       .map((t) => ({ text: t, ...(known.get(t.toLowerCase()) ? { id: known.get(t.toLowerCase()).id, done: known.get(t.toLowerCase()).done } : {}) }));
-    const t = fd.get('time');
+    const t = fd.get('allDay') ? '' : fd.get('time');
     const event = {
       title: fd.get('title'),
       start: t ? `${fd.get('date')}T${t}` : fd.get('date'),
@@ -498,6 +500,12 @@ function eventSheet(e) {
     if (isNew) await api('addEvent', { event });
     else await api('updateEvent', { event: { ...event, id: e.id } });
     return isNew ? 'Compromisso adicionado à semana.' : 'Compromisso atualizado.';
+  });
+  const allDayBox = dialog.querySelector('#ev-allday');
+  const timeInput = dialog.querySelector('#ev-time');
+  allDayBox.addEventListener('change', () => {
+    timeInput.disabled = allDayBox.checked;
+    if (!allDayBox.checked) timeInput.focus();
   });
 }
 
