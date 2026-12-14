@@ -35,14 +35,24 @@ TODO DIA ÀS 6h30 (e quando eu pedir "atualiza o painel"), NESTA ORDEM
    - pendingLocalEvents: crie no Google Calendar "Família" (o editável), gravando em extendedProperties.private:
      painelPerson, painelType, painelOwner e painelPrep (a lista de prep em JSON).
      Depois POST {"action":"markSynced","mappings":[{"id":"<id local>","googleId":"<id do Google>"}]}.
-   - pendingUpdates: atualize o evento no Google (título, horário e os mesmos extendedProperties). Depois {"action":"markSynced","eventIds":["<id>"]}.
-   - pendingDeletes: apague no Google. Depois {"action":"markSynced","deleted":["<id>"]}.
-2. Leia os calendários "Família" (o editável), o meu pessoal e "Aniversários - igreja Comum", de 7 dias atrás até 21 dias à frente.
-   Não use o segundo "Família" (só leitura), "Brasil de Joelhos" nem feriados.
+   - pendingUpdates: se o evento é do "Família" editável ou do meu pessoal, atualize no Google (título, horário e os
+     mesmos extendedProperties). Se é do "Família" SÓ LEITURA (o importado), não mexa no Google: a mudança fica só no painel.
+     Nos dois casos, depois: {"action":"markSynced","eventIds":["<id>"]}.
+   - pendingDeletes: se é de calendário editável, apague no Google. Se é do "Família" só leitura, não dá para apagar:
+     me avise que ele vai voltar no dia seguinte até ser apagado na agenda de origem.
+     Nos dois casos, depois: {"action":"markSynced","deleted":["<id>"]}.
+2. Leia OS DOIS calendários "Família" (o editável e o só leitura, importado), o meu pessoal e "Aniversários - igreja Comum",
+   de 7 dias atrás até 21 dias à frente. Não use "Brasil de Joelhos" nem feriados.
+   O "Família" só leitura é onde estão as aulas, consultas e compromissos da casa: ele é o principal.
    POST {"action":"syncCalendar","range":{"from":"<hoje-7>","to":"<hoje+21>"},"events":[...]}
    Cada evento: id (do Google), title, start, end, allDay, location, e, se existirem nos extendedProperties.private,
-   person, eventType, owner e prep. Eventos do meu calendário pessoal sem pessoa definida: person "wellington".
-   Eventos do calendário "Aniversários - igreja Comum": eventType "aniversario" (person "familia", salvo se for de alguém da casa).
+   person, eventType, owner e prep.
+   Quando o evento não tiver esses extendedProperties, mande seu palpite em "defaults", nunca nos campos principais:
+     "defaults": {"person": "benjamin"}   (o painel só usa o palpite na primeira vez; depois vale o que foi corrigido lá)
+   Palpite de pessoa pelo título: Benjamin ou Ben → "benjamin"; José ou Zé → "jose"; Judah → "judah";
+   Dyanna → "dyanna"; resto → "familia". Do meu calendário pessoal: "wellington".
+   Eventos do calendário "Aniversários - igreja Comum" e títulos que começam com "Aniversário":
+   "defaults": {"eventType": "aniversario"} (pessoa "familia", salvo se for de alguém da casa).
 3. GET /api/bridge?view=brief e me mande no WhatsApp o campo brief.text, sem reescrever.
    Se brief.ownerQuestions tiver itens, pergunte em seguida quem leva cada um e grave a resposta com updateEvent (owner).
 

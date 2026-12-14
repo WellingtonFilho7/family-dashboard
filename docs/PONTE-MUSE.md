@@ -70,7 +70,7 @@ Resumo da manhã. Sem `for`, usa o dono do segredo. Devolve:
 
 | Ação | Corpo | Faz |
 |---|---|---|
-| `syncCalendar` | `{ events: [...], range?: { from, to } }` | Substitui os eventos do Google. Com `range`, só os que começam dentro do período (os outros ficam). Sem `range`, todos. Guarda `range` para o painel mostrar até quando está coberto. Eventos com mudança local pendente não são sobrescritos. |
+| `syncCalendar` | `{ events: [...], range?: { from, to } }` | Substitui os eventos do Google. Com `range`, só os que começam dentro do período (os outros ficam). Sem `range`, todos. Guarda `range` para o painel mostrar até quando está coberto. Eventos com mudança local pendente não são sobrescritos. Campos não enviados mantêm o valor do painel. `event.defaults: { person?, eventType?, owner? }` é um palpite que só vale na primeira vez que o evento aparece. |
 | `upsertEvent` | `{ event }` | Sem `id` conhecido: cria local, aguardando ir ao Google (`pendingSync`). Com `id` existente: atualiza só os campos enviados. Para criar já como evento do Google: `event.source = "google"` e `event.id = <id do Google>`. |
 | `updateEvent` | `{ event: { id, ...campos } }` | Atualiza campos (ex.: `owner`, `prep`). Em evento do Google, marca para levar ao Google. |
 | `deleteEvent` | `{ eventId }` | Local pendente: apaga. Do Google: some do painel e entra em `pendingDeletes`. |

@@ -64,6 +64,22 @@ test('reordenar a fila: só com PIN, lista completa, não mexe nos outros menino
   assert.equal(currentItems(s, 'benjamin').map((i) => i.id).join(), antes);
 });
 
+test('sync: defaults só valem na primeira vez; correção feita no painel fica', () => {
+  const s = seedState();
+  const ev = { id: 'g-psico', title: 'Psicóloga Benjamin', start: '2026-12-17T14:00', end: '2026-12-17T15:00', defaults: { person: 'benjamin' } };
+  run(s, 'syncCalendar', { events: [ev] }, 'bridge');
+  assert.equal(s.events[0].person, 'benjamin');
+  run(s, 'updateEvent', { event: { id: 'g-psico', owner: 'dyanna', prep: [{ text: 'Levar relatório' }] } });
+  run(s, 'markSynced', { eventIds: ['g-psico'] }, 'bridge'); // agenda só leitura: nada a gravar no Google
+  run(s, 'updateEvent', { event: { id: 'g-psico', person: 'familia' } });
+  run(s, 'markSynced', { eventIds: ['g-psico'] }, 'bridge');
+  run(s, 'syncCalendar', { events: [ev] }, 'bridge');
+  const e = s.events.find((x) => x.id === 'g-psico');
+  assert.equal(e.person, 'familia');
+  assert.equal(e.owner, 'dyanna');
+  assert.equal(e.prep.length, 1);
+});
+
 test('ponte: order 0 é respeitado', () => {
   const s = seedState();
   const { item } = run(s, 'upsertRoutineItem', { item: { person: 'judah', title: 'Oração', icon: 'oracao', order: 0 } }, 'bridge');
