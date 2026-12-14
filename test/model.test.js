@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { seedState, migrate, applyAction, publicView, buildBrief, ActionError } from '../lib/model.js';
-import { pointsOf } from '../public/js/logic.js';
+import { pointsOf, currentItems } from '../public/js/logic.js';
 
 const MON = '2026-12-14';
 const ctx = (actor = 'painel') => ({ actor, today: MON });
@@ -49,6 +49,19 @@ test('remover item da rotina guarda os pontos já ganhos', () => {
   run(s, 'archiveRoutineItem', { itemId: 'benjamin-cama' });
   assert.equal(pointsOf(s, 'benjamin'), 10);
   assert.equal(s.routineItems.find((i) => i.id === 'benjamin-cama').archivedOn, MON);
+});
+
+test('reordenar a fila: só com PIN, lista completa, não mexe nos outros meninos', () => {
+  const s = seedState();
+  const ids = currentItems(s, 'jose').map((i) => i.id);
+  const novo = [ids[2], ...ids.filter((_, i) => i !== 2)];
+  assert.throws(() => run(s, 'reorderRoutine', { person: 'jose', ids: novo }, 'public'), (e) => e.status === 401);
+  assert.throws(() => run(s, 'reorderRoutine', { person: 'jose', ids: novo.slice(1) }), (e) => e.status === 409);
+  assert.throws(() => run(s, 'reorderRoutine', { person: 'jose', ids: [...novo.slice(1), 'benjamin-cama'] }), (e) => e.status === 409);
+  const antes = currentItems(s, 'benjamin').map((i) => i.id).join();
+  run(s, 'reorderRoutine', { person: 'jose', ids: novo });
+  assert.deepEqual(currentItems(s, 'jose').map((i) => i.id), novo);
+  assert.equal(currentItems(s, 'benjamin').map((i) => i.id).join(), antes);
 });
 
 test('ponte: order 0 é respeitado', () => {

@@ -227,6 +227,24 @@ details.past-days summary { cursor: pointer; color: var(--muted); font-weight: 6
 .days-pick input:focus-visible + span, .icon-pick label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .routine-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .routine-row:first-of-type { border-top: 0; }
+.routine-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; position: relative; }
+.routine-row { transition: background-color .2s; }
+.routine-row.holding { transition: background-color 2s linear; background-color: color-mix(in srgb, var(--c) 22%, transparent); }
+.routine-list.reordering .routine-row {
+  touch-action: none; cursor: grab; padding: 8px 6px 8px 10px; margin: 6px 0;
+  border-top: 0; border-radius: 14px; background: var(--surface-2);
+  animation: jiggle .32s ease-in-out infinite alternate;
+}
+.routine-list.reordering .routine-row:nth-child(2n) { animation-delay: -.16s; }
+.routine-list.reordering .routine-row.dragging {
+  animation: none; cursor: grabbing; z-index: 2;
+  background: var(--surface-2); box-shadow: 0 8px 24px rgba(0,0,0,.25); transform: scale(1.03);
+}
+.move-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.routine-row:first-child [data-act="move-up"], .routine-row:last-child [data-act="move-down"] { visibility: hidden; }
+.btn.small.icon { min-width: 44px; min-height: 44px; padding: 0; font-size: 18px; }
+.small-hint { font-size: 13px; margin: 8px 0 0; }
+@keyframes jiggle { from { transform: rotate(-.6deg); } to { transform: rotate(.6deg); } }
 .routine-row .pic svg { width: 32px; height: 32px; display: block; }
 .routine-row .grow { flex: 1; min-width: 0; }
 .routine-row .sub { font-size: 13px; color: var(--muted); }

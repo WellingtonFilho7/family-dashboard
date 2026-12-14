@@ -58,6 +58,7 @@ let adult = false;
 let view = 'hoje';
 let boy = 'benjamin';
 let weekOffset = 0;
+let reordering = null; // menino cuja fila está sendo reorganizada (só com PIN)
 let casa = store.casa || new URLSearchParams(location.search).has('casa');
 const pendingMarks = new Map(); // itemId|date -> done, enquanto o servidor não confirma
 let popKey = null;
@@ -321,16 +322,32 @@ function viewAjustes() {
 
   const routine = BOYS.map((b) => {
     const items = currentItems(state, b);
-    return `<section class="card routine" style="--c:${COLOR[b]}">
-      <h3>${personChip(b)}</h3>
-      ${items.map((i) => `
-        <div class="routine-row">
+    const sorting = adult && reordering === b;
+    const row = (i) => `
+        <div class="routine-row" data-id="${esc(i.id)}">
           <span class="pic">${pic(i.icon)}</span>
           <div class="grow"><strong>${esc(i.title)}</strong>
             <div class="sub">${i.days.map((d) => DOW_SHORT[d]).join(', ')} · ${i.points} pontos${i.timeLabel ? ` · ${esc(i.timeLabel)}` : ''}</div></div>
-          ${adult ? `<button class="btn small" type="button" data-act="edit-item" data-id="${esc(i.id)}">Editar</button>` : ''}
-        </div>`).join('') || '<p class="empty">Nenhum item.</p>'}
-      ${adult ? `<button class="btn small" type="button" data-act="new-item" data-boy="${b}">+ Item para ${PEOPLE[b].name}</button>` : ''}
+          ${sorting
+            ? `<span class="move-btns">
+                <button class="btn small icon" type="button" data-act="move-up" aria-label="Subir ${esc(i.title)}">↑</button>
+                <button class="btn small icon" type="button" data-act="move-down" aria-label="Descer ${esc(i.title)}">↓</button>
+              </span>`
+            : adult ? `<button class="btn small" type="button" data-act="edit-item" data-id="${esc(i.id)}">Editar</button>` : ''}
+        </div>`;
+    return `<section class="card routine" style="--c:${COLOR[b]}">
+      <h3>${personChip(b)}</h3>
+      ${sorting ? '<p class="hint">Arraste para mudar a ordem, ou use as setas.</p>' : ''}
+      <div class="routine-list ${sorting ? 'reordering' : ''}" data-boy="${b}">
+        ${items.map(row).join('') || '<p class="empty">Nenhum item.</p>'}
+      </div>
+      ${sorting
+        ? `<div class="row-actions">
+            <button class="btn primary small" type="button" data-act="reorder-done" data-boy="${b}">Pronto</button>
+            <button class="btn small" type="button" data-act="reorder-cancel">Cancelar</button>
+          </div>`
+        : adult ? `<button class="btn small" type="button" data-act="new-item" data-boy="${b}">+ Item para ${PEOPLE[b].name}</button>
+            ${items.length > 1 ? '<p class="hint small-hint">Para mudar a ordem, segure um item por dois segundos.</p>' : ''}` : ''}
     </section>`;
   }).join('');
 
@@ -636,7 +653,7 @@ document.addEventListener('click', async (e) => {
   if (!btn) return;
   const act = btn.dataset.act;
   try {
-    if (act === 'nav') { view = btn.dataset.view; weekOffset = 0; render(); window.scrollTo(0, 0); }
+    if (act === 'nav') { view = btn.dataset.view; weekOffset = 0; reordering = null; render(); window.scrollTo(0, 0); }
     else if (act === 'boy') { boy = btn.dataset.boy; render(); }
     else if (act === 'week-prev') { weekOffset--; render(); }
     else if (act === 'week-next') { weekOffset++; render(); }
@@ -652,6 +669,18 @@ document.addEventListener('click', async (e) => {
       render();
       document.documentElement.requestFullscreen?.().catch(() => {});
     } else if (act === 'lock') { store.pin = ''; await load(); toast('Aparelho bloqueado.'); }
+    else if (act === 'move-up' || act === 'move-down') {
+      const r = btn.closest('.routine-row');
+      const other = act === 'move-up' ? r.previousElementSibling : r.nextElementSibling;
+      if (other) { act === 'move-up' ? other.before(r) : other.after(r); btn.focus(); }
+    } else if (act === 'reorder-cancel') { reordering = null; render(); }
+    else if (act === 'reorder-done') {
+      const list = app.querySelector(`.routine-list[data-boy="${btn.dataset.boy}"]`);
+      const ids = [...list.querySelectorAll('.routine-row')].map((r) => r.dataset.id);
+      btn.disabled = true;
+      try { await api('reorderRoutine', { person: btn.dataset.boy, ids }); toast('Ordem salva.'); }
+      finally { reordering = null; render(); }
+    }
     else if (act === 'refresh') { await load(); toast('Atualizado.'); }
     else if (act === 'deliver-goal') { await api('deliverGoal', { person: btn.dataset.boy }); toast('Meta entregue. Defina a próxima quando quiserem.'); render(); }
     else if (act === 'clear-goal') { await api('clearGoal', { person: btn.dataset.boy }); toast('Meta retirada.'); render(); }
@@ -694,9 +723,65 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-hold="exit-casa"]')) toast('Segure “sair” por dois segundos.');
 });
 
+// Ordem da rotina (só com PIN): segurar um item 2 s entra no modo de organizar, como no iPhone.
+let sortHold = null;
+document.addEventListener('pointerdown', (e) => {
+  if (!adult || reordering || e.button > 0) return;
+  const r = e.target.closest('.routine-list:not(.reordering) .routine-row');
+  if (!r || e.target.closest('button')) return;
+  const boyKey = r.parentElement.dataset.boy;
+  r.classList.add('holding');
+  sortHold = { row: r, x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+    sortHold = null;
+    reordering = boyKey;
+    render();
+  }, 2000) };
+});
+function stopSortHold() {
+  if (!sortHold) return;
+  clearTimeout(sortHold.timer);
+  sortHold.row.classList.remove('holding');
+  sortHold = null;
+}
+document.addEventListener('pointermove', (e) => {
+  if (sortHold && Math.hypot(e.clientX - sortHold.x, e.clientY - sortHold.y) > 10) stopSortHold();
+});
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, stopSortHold);
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.routine-row')) e.preventDefault(); });
+
+// Arrastar no modo de organizar.
+let drag = null;
+document.addEventListener('pointerdown', (e) => {
+  const r = e.target.closest('.routine-list.reordering .routine-row');
+  if (!r || e.target.closest('button')) return;
+  e.preventDefault();
+  r.setPointerCapture?.(e.pointerId);
+  r.classList.add('dragging');
+  drag = { row: r, id: e.pointerId };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { row } = drag;
+  const prev = row.previousElementSibling;
+  const next = row.nextElementSibling;
+  const mid = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; };
+  if (prev && e.clientY < mid(prev)) prev.before(row);
+  else if (next && e.clientY > mid(next)) next.after(row);
+  // Rola a página quando o dedo chega perto da borda.
+  if (e.clientY < 70) window.scrollBy(0, -12);
+  else if (e.clientY > window.innerHeight - 110) window.scrollBy(0, 12);
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, () => {
+    if (!drag) return;
+    drag.row.classList.remove('dragging');
+    drag = null;
+  });
+}
+
 // Mantém a tela em dia sem atrapalhar quem está digitando.
 function busy() {
-  if (dialog.open || pendingMarks.size) return true;
+  if (dialog.open || pendingMarks.size || reordering) return true;
   const a = document.activeElement;
   return Boolean(a && a.closest('form') && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName));
 }

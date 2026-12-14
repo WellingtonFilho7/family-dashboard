@@ -77,6 +77,7 @@ Resumo da manhã. Sem `for`, usa o dono do segredo. Devolve:
 | `markSynced` | `{ mappings?: [{ id, googleId }], eventIds?: [id], deleted?: [id] }` | Confirma o que já foi levado ao Google. `mappings` troca o id local pelo do Google, preservando pessoa, tipo, quem leva e preparação. |
 | `setPrepDone` | `{ eventId, prepId, done }` | Marca um item de "antes de ir". |
 | `upsertRoutineItem` | `{ item: { id?, person, title, icon, days, points?, timeLabel?, order? } }` | Cria ou corrige item da rotina. `days`: 0=dom … 6=sáb. |
+| `reorderRoutine` | `{ person, ids: [itemId, ...] }` | Nova ordem da fila de um menino. Mande todos os itens ativos dele, na ordem desejada; faltando ou sobrando algum, volta 409. |
 | `archiveRoutineItem` / `deleteRoutineItem` | `{ itemId }` | Tira da fila a partir de hoje. Pontos e sequência já ganhos ficam. |
 | `setCompletion` | `{ itemId, date, done }` | Marca ou desmarca (explícito; repetir não inverte). |
 | `toggleCompletion` | `{ itemId, date }` | Compatibilidade com o contrato antigo. |
