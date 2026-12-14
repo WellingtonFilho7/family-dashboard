@@ -42,6 +42,7 @@ TODO DIA ÀS 6h30 (e quando eu pedir "atualiza o painel"), NESTA ORDEM
    POST {"action":"syncCalendar","range":{"from":"<hoje-7>","to":"<hoje+21>"},"events":[...]}
    Cada evento: id (do Google), title, start, end, allDay, location, e, se existirem nos extendedProperties.private,
    person, eventType, owner e prep. Eventos do meu calendário pessoal sem pessoa definida: person "wellington".
+   Eventos do calendário "Aniversários - igreja Comum": eventType "aniversario" (person "familia", salvo se for de alguém da casa).
 3. GET /api/bridge?view=brief e me mande no WhatsApp o campo brief.text, sem reescrever.
    Se brief.ownerQuestions tiver itens, pergunte em seguida quem leva cada um e grave a resposta com updateEvent (owner).
 
